@@ -1,4 +1,4 @@
-const { isValidState } = require('../app');
+const { isValidState } = require('../controllers/todo.controller');
 
 describe('Unit Tests: State Validation Helper', () => {
   test('should return true for valid states', () => {

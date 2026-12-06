@@ -1,8 +1,18 @@
 const request = require('supertest');
 const { app } = require('../../app');
 
-describe('Integration Tests: Todo REST API', () => {
+describe('Integration Tests: Todo REST API with Auth', () => {
+  let accessToken;
   let createdTodoId;
+
+  // Log in before running tests to acquire a valid JWT access token
+  beforeAll(async () => {
+    const res = await request(app)
+      .post('/login')
+      .send({ username: 'admin', password: 'password123' });
+    
+    accessToken = res.body.accessToken;
+  });
 
   test('GET / should return welcome message', async () => {
     const res = await request(app).get('/');
@@ -10,9 +20,18 @@ describe('Integration Tests: Todo REST API', () => {
     expect(res.body).toHaveProperty('message');
   });
 
+  test('POST /todos should fail with 401 if unauthenticated', async () => {
+    const res = await request(app)
+      .post('/todos')
+      .send({ title: 'Unauthorized Test' });
+
+    expect(res.statusCode).toEqual(401);
+  });
+
   test('POST /todos should create a new todo item (201 Created)', async () => {
     const res = await request(app)
       .post('/todos')
+      .set('Authorization', `Bearer ${accessToken}`)
       .send({
         title: 'Automated Testing',
         description: 'Writing integration tests with Supertest',
@@ -29,6 +48,7 @@ describe('Integration Tests: Todo REST API', () => {
   test('POST /todos should fail with 400 if title is missing', async () => {
     const res = await request(app)
       .post('/todos')
+      .set('Authorization', `Bearer ${accessToken}`)
       .send({ description: 'No title test' });
 
     expect(res.statusCode).toEqual(400);
@@ -36,13 +56,19 @@ describe('Integration Tests: Todo REST API', () => {
   });
 
   test('GET /todos/:id should retrieve the created todo', async () => {
-    const res = await request(app).get(`/todos/${createdTodoId}`);
+    const res = await request(app)
+      .get(`/todos/${createdTodoId}`)
+      .set('Authorization', `Bearer ${accessToken}`);
+
     expect(res.statusCode).toEqual(200);
     expect(res.body.id).toEqual(createdTodoId);
   });
 
   test('GET /todos/:id should return 404 for non-existent ID', async () => {
-    const res = await request(app).get('/todos/non-existent-id-999');
+    const res = await request(app)
+      .get('/todos/non-existent-id-999')
+      .set('Authorization', `Bearer ${accessToken}`);
+
     expect(res.statusCode).toEqual(404);
     expect(res.body).toHaveProperty('error', 'Not Found');
   });
@@ -50,6 +76,7 @@ describe('Integration Tests: Todo REST API', () => {
   test('PUT /todos/:id should update the todo state', async () => {
     const res = await request(app)
       .put(`/todos/${createdTodoId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
       .send({ state: 'doing' });
 
     expect(res.statusCode).toEqual(200);
@@ -57,8 +84,11 @@ describe('Integration Tests: Todo REST API', () => {
   });
 
   test('DELETE /todos/:id should delete the todo item', async () => {
-    const res = await request(app).delete(`/todos/${createdTodoId}`);
+    const res = await request(app)
+      .delete(`/todos/${createdTodoId}`)
+      .set('Authorization', `Bearer ${accessToken}`);
+
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toHaveProperty('message', 'Todo item successfully deleted.');
+    expect(res.body).toHaveProperty('message', 'Deleted successfully');
   });
 });
